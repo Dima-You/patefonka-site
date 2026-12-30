@@ -1,0 +1,4 @@
+# Phase 1 prototype: keep search engines away from the demo site.
+# Flip to the Phase 2 robots.txt before the production launch.
+User-agent: *
+Disallow: /

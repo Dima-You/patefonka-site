@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Патефонка">
+  <rect width="64" height="64" rx="13" fill="#171512"/>
+  <circle cx="31" cy="33" r="19" fill="none" stroke="#F4EFE6" stroke-width="1.6" opacity=".9"/>
+  <circle cx="31" cy="33" r="12.5" fill="none" stroke="#F4EFE6" stroke-width=".8" opacity=".45"/>
+  <circle cx="31" cy="33" r="4.2" fill="#C9A227"/>
+  <circle cx="31" cy="33" r="1.4" fill="#171512"/>
+  <path d="M45 16v9.5a5 5 0 0 1-5 5h-2.5" fill="none" stroke="#C9A227" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M43 16h4" stroke="#C9A227" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

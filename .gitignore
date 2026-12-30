@@ -1,0 +1,14 @@
+# Служебные файлы, которые не нужны на GitHub Pages
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Зависимости и логи локальных инструментов
+node_modules/
+*.log
+
+# Временный merge-файл варианта B (создаётся build-decap.mjs)
+.content.decap.json
+
+# Локальный CNAME с настоящим доменом: коммитьте его осознанно
+# CNAME
