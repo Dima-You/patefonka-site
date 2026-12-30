@@ -89,6 +89,32 @@ const absPic = (value) => {
   return `${site.siteUrl}/assets/img/${v.replace(/\.jpg$/, '')}.jpg`;
 };
 
+/** Accessible map viewer: the inline map opens into a pan/zoom dialog. */
+function mapDialog(p) {
+  return `
+<dialog class="map-dialog" id="mapViewer" aria-labelledby="mapViewerTitle">
+  <div class="map-dialog__bar">
+    <div class="map-dialog__heading">
+      <span class="map-dialog__kicker">Схема территории</span>
+      <h2 id="mapViewerTitle">«Патефонка» на плане</h2>
+    </div>
+    <div class="map-dialog__tools" role="group" aria-label="Управление масштабом схемы">
+      <button class="map-tool" type="button" data-map-zoom="out" aria-label="Уменьшить масштаб">−</button>
+      <output class="map-dialog__scale" data-map-scale aria-live="polite">100%</output>
+      <button class="map-tool" type="button" data-map-zoom="in" aria-label="Увеличить масштаб">+</button>
+      <button class="map-tool map-tool--text" type="button" data-map-zoom="reset">Сбросить</button>
+      <button class="map-tool map-tool--close" type="button" data-map-close aria-label="Закрыть схему">×</button>
+    </div>
+  </div>
+  <div class="map-dialog__viewport" data-map-viewport tabindex="0" aria-label="Схема территории. Колесо мыши или кнопки плюс и минус меняют масштаб. Перетаскивание сдвигает изображение.">
+    <div class="map-dialog__stage" data-map-stage>
+      ${pic(p, 'map', { alt: 'Подробная схема территории арт-квартала «Патефонка»', sizes: '(max-width: 1400px) 95vw, 1400px' })}
+    </div>
+  </div>
+  <p class="map-dialog__hint">Нажмите на схему или используйте колесо мыши, чтобы изменить масштаб. Перетаскивайте, чтобы сдвинуть изображение. <kbd>Esc</kbd> — закрыть.</p>
+</dialog>`;
+}
+
 const NAV = content.navigation;
 const header = (p, active) => `
 <div class="topbar">
@@ -199,6 +225,7 @@ function page({ p = '', title, description, active = '', body, bodyClass = '', c
   const cleanBody = body
     .replace(/<p class="eyebrow[^"]*">[^\n]*?<\/p>\s*/g, '')
     .replace(/<svg class="icon" aria-hidden="true"><use href="#i-arrow"><\/use><\/svg>/g, '');
+  const hasMap = cleanBody.includes('data-map-open');
   return `<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -220,7 +247,7 @@ ${canonicalUrl ? `<meta property="og:url" content="${canonicalUrl}">` : ''}
 <link rel="icon" href="${p}favicon.svg" type="image/svg+xml">
 <link rel="preload" href="${p}assets/fonts/unbounded-600-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${p}assets/fonts/fonts.css">
-<link rel="stylesheet" href="${p}assets/css/style.css?v=20261222b">
+<link rel="stylesheet" href="${p}assets/css/style.css?v=20261230map">
 ${jsonLd}
 </head>
 <body class="${bodyClass}">
@@ -231,8 +258,9 @@ ${header(p, active)}
 ${cleanBody}
 </main>
 ${footer(p)}
+${hasMap ? mapDialog(p) : ''}
 <button class="to-top" id="toTop" type="button" aria-label="Наверх">${icon('arrow-up')}</button>
-<script src="${p}assets/js/main.js?v=20261222b" defer></script>
+<script src="${p}assets/js/main.js?v=20261230map" defer></script>
 </body>
 </html>`;
 }
@@ -796,7 +824,13 @@ ${sectionHead('Двести лет в одном квартале', 'Мы не �
       </ul>
       <a class="link-arrow" href="${site.mapUrl}" target="_blank" rel="noopener">Открыть на карте ${icon('arrow')}</a>
     </div>
-    <figure class="map-block__figure">${pic('', 'map', { alt: 'Схема территории арт-квартала «Патефонка»', sizes: '(max-width: 900px) 100vw, 55vw' })}<figcaption>Схема территории. Актуальную версию уточняйте у администрации.</figcaption></figure>
+    <figure class="map-block__figure">
+      <button class="map-open" type="button" data-map-open aria-haspopup="dialog" aria-controls="mapViewer" aria-label="Открыть схему территории крупно">
+        ${pic('', 'map', { alt: 'Схема территории арт-квартала «Патефонка»', sizes: '(max-width: 900px) 100vw, 55vw' })}
+        <span class="map-open__hint" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m15.5 15.5 4.5 4.5M10.5 7.5v6M7.5 10.5h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Увеличить</span>
+      </button>
+      <figcaption>Схема территории. Нажмите на изображение, чтобы увеличить. Актуальную версию уточняйте у администрации.</figcaption>
+    </figure>
   </div>
 </section>
 

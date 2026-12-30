@@ -256,6 +256,237 @@
     });
   });
 
+  /* ------------------------------------------------------------- Map viewer */
+  var mapOpenBtn = $('[data-map-open]');
+  var mapDialogEl = $('#mapViewer');
+
+  if (mapOpenBtn && mapDialogEl && typeof mapDialogEl.showModal === 'function') {
+    var mapStage = $('[data-map-stage]', mapDialogEl);
+    var mapViewport = $('[data-map-viewport]', mapDialogEl);
+    var mapImg = $('img', mapStage);
+    var mapScaleOut = $('[data-map-scale]', mapDialogEl);
+    var mapZoomIn = $('[data-map-zoom="in"]', mapDialogEl);
+    var mapZoomOut = $('[data-map-zoom="out"]', mapDialogEl);
+    var mapReset = $('[data-map-zoom="reset"]', mapDialogEl);
+    var mapClose = $('[data-map-close]', mapDialogEl);
+    var mapRatio = 1440 / 937;
+    var mapMin = 1;
+    var mapMax = 5;
+    var mapState = { scale: 1, x: 0, y: 0, fitW: 0, fitH: 0 };
+    var mapPointers = new Map();
+    var mapDrag = null;
+    var mapPinch = null;
+    var mapMultiTouch = false;
+
+    function mapViewportSize() {
+      return { w: mapViewport.clientWidth, h: mapViewport.clientHeight };
+    }
+
+    function mapApply() {
+      if (!mapState.fitW) return;
+      var v = mapViewportSize();
+      var maxX = Math.max(0, (mapState.fitW * mapState.scale - v.w) / 2 + 28);
+      var maxY = Math.max(0, (mapState.fitH * mapState.scale - v.h) / 2 + 28);
+      mapState.x = Math.max(-maxX, Math.min(maxX, mapState.x));
+      mapState.y = Math.max(-maxY, Math.min(maxY, mapState.y));
+      mapStage.style.transform = 'translate(-50%, -50%) translate(' + mapState.x.toFixed(2) + 'px, ' + mapState.y.toFixed(2) + 'px) scale(' + mapState.scale.toFixed(4) + ')';
+      if (mapScaleOut) mapScaleOut.textContent = Math.round(mapState.scale * 100) + '%';
+      mapViewport.classList.toggle('is-zoomed', mapState.scale > 1.01);
+      if (mapZoomOut) mapZoomOut.disabled = mapState.scale <= mapMin + 0.001;
+      if (mapZoomIn) mapZoomIn.disabled = mapState.scale >= mapMax - 0.001;
+    }
+
+    function mapFit() {
+      var v = mapViewportSize();
+      if (!v.w || !v.h) return;
+      var pad = v.w < 700 ? 10 : 28;
+      var availW = Math.max(120, v.w - pad * 2);
+      var availH = Math.max(120, v.h - pad * 2);
+      var w = Math.min(availW, availH * mapRatio);
+      mapState.fitW = w;
+      mapState.fitH = w / mapRatio;
+      mapStage.style.width = mapState.fitW.toFixed(2) + 'px';
+      mapStage.style.height = mapState.fitH.toFixed(2) + 'px';
+      mapStage.style.setProperty('--map-fit-w', mapState.fitW.toFixed(2) + 'px');
+      mapState.scale = 1;
+      mapState.x = 0;
+      mapState.y = 0;
+      mapApply();
+    }
+
+    function mapZoomAt(next, clientX, clientY) {
+      next = Math.max(mapMin, Math.min(mapMax, next));
+      if (next < 1.04) next = 1;
+      if (Math.abs(next - mapState.scale) < 0.002) return;
+      var rect = mapViewport.getBoundingClientRect();
+      var px = clientX == null ? rect.width / 2 : clientX - rect.left - rect.width / 2;
+      var py = clientY == null ? rect.height / 2 : clientY - rect.top - rect.height / 2;
+      var k = next / mapState.scale;
+      mapState.x = px - (px - mapState.x) * k;
+      mapState.y = py - (py - mapState.y) * k;
+      mapState.scale = next;
+      mapApply();
+    }
+
+    function mapResetView() {
+      mapState.scale = 1;
+      mapState.x = 0;
+      mapState.y = 0;
+      mapViewport.classList.remove('is-dragging');
+      mapApply();
+    }
+
+    function mapOpen() {
+      if (mapDialogEl.open) return;
+      if (mapImg) mapImg.loading = 'eager';
+      mapDialogEl.showModal();
+      body.classList.add('map-open');
+      // The dialog needs one layout pass before its viewport has dimensions.
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          mapFit();
+          mapViewport.focus({ preventScroll: true });
+        });
+      });
+    }
+
+    function mapCloseView() {
+      if (mapDialogEl.open) mapDialogEl.close();
+    }
+
+    mapOpenBtn.addEventListener('click', mapOpen);
+    if (mapClose) mapClose.addEventListener('click', mapCloseView);
+
+    mapDialogEl.addEventListener('close', function () {
+      body.classList.remove('map-open');
+      mapPointers.clear();
+      mapDrag = null;
+      mapPinch = null;
+      mapMultiTouch = false;
+      mapViewport.classList.remove('is-dragging');
+      mapResetView();
+    });
+
+    // Clicking the dim area outside the panel closes the viewer.
+    mapDialogEl.addEventListener('click', function (e) {
+      if (e.target === mapDialogEl) mapCloseView();
+    });
+
+    if (mapReset) mapReset.addEventListener('click', mapResetView);
+    if (mapZoomIn) mapZoomIn.addEventListener('click', function () { mapZoomAt(mapState.scale * 1.4); });
+    if (mapZoomOut) mapZoomOut.addEventListener('click', function () { mapZoomAt(mapState.scale / 1.4); });
+
+    mapViewport.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      var delta = e.deltaY * (e.deltaMode === 1 ? 18 : 1);
+      var factor = Math.exp(-delta * 0.0015);
+      factor = Math.max(0.8, Math.min(1.25, factor));
+      mapZoomAt(mapState.scale * factor, e.clientX, e.clientY);
+    }, { passive: false });
+
+    function mapPointerDistance() {
+      var pts = Array.from(mapPointers.values());
+      if (pts.length < 2) return 0;
+      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+
+    function mapPointerCenter() {
+      var pts = Array.from(mapPointers.values());
+      return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+    }
+
+    mapViewport.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      mapPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { mapViewport.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
+      if (mapPointers.size === 1) {
+        mapDrag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, ox: mapState.x, oy: mapState.y, moved: false };
+      } else if (mapPointers.size === 2) {
+        mapMultiTouch = true;
+        mapDrag = null;
+        mapPinch = { dist: Math.max(1, mapPointerDistance()), scale: mapState.scale };
+      }
+    });
+
+    mapViewport.addEventListener('pointermove', function (e) {
+      if (!mapPointers.has(e.pointerId)) return;
+      mapPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (mapPointers.size === 2 && mapPinch) {
+        var c = mapPointerCenter();
+        var next = mapPinch.scale * (Math.max(1, mapPointerDistance()) / mapPinch.dist);
+        mapZoomAt(next, c.x, c.y);
+        return;
+      }
+      if (!mapDrag || mapDrag.id !== e.pointerId) return;
+      var dx = e.clientX - mapDrag.startX;
+      var dy = e.clientY - mapDrag.startY;
+      if (Math.abs(dx) + Math.abs(dy) > 6) mapDrag.moved = true;
+      if (mapState.scale > 1.01 && mapDrag.moved) {
+        mapState.x = mapDrag.ox + dx;
+        mapState.y = mapDrag.oy + dy;
+        mapViewport.classList.add('is-dragging');
+        mapApply();
+      }
+    });
+
+    function mapPointerEnd(e) {
+      if (!mapPointers.has(e.pointerId)) return;
+      var wasDrag = mapDrag && mapDrag.id === e.pointerId && mapDrag.moved;
+      mapPointers.delete(e.pointerId);
+      try { mapViewport.releasePointerCapture(e.pointerId); } catch (err) { /* pointer already released */ }
+      if (mapPointers.size < 2) mapPinch = null;
+      if (mapPointers.size === 0) {
+        mapDrag = null;
+        mapViewport.classList.remove('is-dragging');
+        if (mapMultiTouch) {
+          mapMultiTouch = false;
+          return;
+        }
+        if (e.type === 'pointerup' && !wasDrag) {
+          // A tap / click toggles between the whole plan and a readable close-up.
+          if (mapState.scale < 1.5) mapZoomAt(Math.min(mapMax, 2.2), e.clientX, e.clientY);
+          else mapResetView();
+        }
+      }
+    }
+
+    mapViewport.addEventListener('pointerup', mapPointerEnd);
+    mapViewport.addEventListener('pointercancel', function (e) {
+      mapPointers.delete(e.pointerId);
+      if (mapPointers.size < 2) mapPinch = null;
+      if (mapPointers.size === 0) {
+        mapDrag = null;
+        mapMultiTouch = false;
+        mapViewport.classList.remove('is-dragging');
+      }
+    });
+
+    mapViewport.addEventListener('keydown', function (e) {
+      if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        mapZoomAt(mapState.scale * 1.25);
+      } else if (e.key === '-' || e.key === '_') {
+        e.preventDefault();
+        mapZoomAt(mapState.scale / 1.25);
+      } else if (e.key === '0') {
+        e.preventDefault();
+        mapResetView();
+      } else if (mapState.scale > 1.01 && e.key.indexOf('Arrow') === 0) {
+        e.preventDefault();
+        var step = 60;
+        if (e.key === 'ArrowLeft') mapState.x += step;
+        if (e.key === 'ArrowRight') mapState.x -= step;
+        if (e.key === 'ArrowUp') mapState.y += step;
+        if (e.key === 'ArrowDown') mapState.y -= step;
+        mapApply();
+      }
+    });
+
+    window.addEventListener('resize', function () {
+      if (mapDialogEl.open) mapFit();
+    });
+  }
+
   /* ------------------------------------------------------------------ Year */
   $$('[data-year]').forEach(function (el) { el.textContent = String(new Date().getFullYear()); });
 })();
